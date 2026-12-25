@@ -53,6 +53,8 @@ functions:
     timeout: 30
     environment:
       OCM_API_KEY: ${env:OCM_API_KEY}
+    event:
+      - schedule: rate(5 minutes)
 
 # TODO: the AWS resources, as CloudFormation.
 #   - the DynamoDB table for the chargers, with a GSI for searching by town
