@@ -12,10 +12,13 @@ provider:
   stage: local
   environment:
     TABLE_NAME: chargers-${sls:stage}
-
-  # TODO: CORS, so the page in the S3 bucket may read the API's answers (see lesson 07):
-  #   httpApi:
-  #     cors: ...
+  
+  httpApi:
+    cors:
+      allowedOrigins:
+        - http://ev-chargers-web-${sls:stage}.s3-website.localhost:4566
+      allowedMethods:
+        - GET
 
   iam:
     role:
@@ -53,8 +56,15 @@ functions:
     timeout: 30
     environment:
       OCM_API_KEY: ${env:OCM_API_KEY}
-    event:
+    events:
       - schedule: rate(5 minutes)
+  
+  get_chargers:
+    handler: functions/get_chargers.handler
+    events:
+      - httpApi:
+          path: /chargers
+          method: get
 
 # TODO: the AWS resources, as CloudFormation.
 #   - the DynamoDB table for the chargers, with a GSI for searching by town
@@ -62,8 +72,9 @@ functions:
 resources:
   Resources:
     ChargersTable:
+      Type: AWS::DynamoDB::Table
       Properties:
-        TableName: chargers-$(self:provider.stage)
+        TableName: chargers-${self:provider.stage}
         AttributeDefinitions:
           - AttributeName: chargerId
             AttributeType: S 
@@ -75,8 +86,27 @@ resources:
         GlobalSecondaryIndexes:
           - IndexName: TownIndex
             KeySchema:
-            - AttributeName: town
-              KeyType: HASH
+              - AttributeName: town
+                KeyType: HASH
             Projection:
               ProjectionType: ALL
         BillingMode: PAY_PER_REQUEST
+  
+    WebsiteBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ev-chargers-web-${sls:stage}
+        WebsiteConfiguration:
+          IndexDocument: index.html
+
+    WebsiteBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref WebsiteBucket
+        PolicyDocument:
+          Statement:
+            - Effect: Allow
+              Principal: "*"
+              Action: s3:GetObject
+              Resource: !Join ["/", [!GetAtt WebsiteBucket.Arn, "*"]]
+  

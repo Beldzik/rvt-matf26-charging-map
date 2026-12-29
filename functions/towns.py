@@ -20,7 +20,10 @@ def normalize_town(text):
     """'  Београд ', 'Belgrade', 'BEOGRAD' -> 'beograd'. Used both when writing and when searching."""
     text = (text or "").strip().lower()
     text = "".join(CYRILLIC_TO_LATIN.get(ch, ch) for ch in text)
-    text = "".join(char for char in unicodedata.normalize("NFKO") if not unicodedata.combining(char))
+    text = "".join(
+        char for char in unicodedata.normalize("NFKD", text)
+        if not unicodedata.combining(char)
+    )
     for word in NOISE_WORDS:
         text = text.replace(word, "")
     text = " ".join(text.split())
